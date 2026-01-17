@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroCalc | Integrated Design Suite</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@2.1.0"></script>
+    
+    <script>
+      window.MathJax = { tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }, svg: { fontCache: 'global' } };
+    </script>
+    <script type="text/javascript" id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+
+    <style>
+        :root {
+            /* Theme Variables */
+            --bg-gradient: linear-gradient(-45deg, #000428, #004e92, #000000, #1a2980);
+            --text-main: white;
+            --card-bg: rgba(255, 255, 255, 0.1);
+            --accent: #4facfe;
+            --primary: #004e92;
+            --disabled-text: rgba(255, 255, 255, 0.4);
+            --sidebar-width: 280px;
+            --logo-filter: brightness(0) invert(1);
+        }
+
+        [data-theme="light"] {
+            --bg-gradient: linear-gradient(-45deg, #f5f7fa, #c3cfe2, #e0eafc, #cfdef3);
+            --text-main: #333;
+            --card-bg: rgba(255, 255, 255, 0.85);
+            --disabled-text: rgba(0, 0, 0, 0.3);
+            --logo-filter: none;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            font-family: 'Roboto', sans-serif; margin: 0; padding: 0;
+            background: var(--bg-gradient); background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            color: var(--text-main); height: 100vh; overflow: hidden; transition: color 0.5s ease;
+        }
+
+        @keyframes gradientBG { 
+            0% {background-position:0% 50%} 
+            50% {background-position:100% 50%} 
+            100% {background-position:0% 50%} 
+        }
+
+        /* --- LAYOUT & ANIMATIONS --- */
+        .screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            display: flex; flex-direction: column; transition: transform 0.6s cubic-bezier(0.77,0,0.175,1);
+            overflow-y: auto; z-index: 10;
+        }
+        .hidden-right { transform: translateX(100%); }
+        .hidden-left { transform: translateX(-100%); }
+
+        /* --- WELCOME SCREEN --- */
+        .welcome-content {
+            flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center;
+        }
+        .logo-lg { width: 160px; margin-bottom: 25px; filter: var(--logo-filter); transition: 0.5s; }
+        .title-lg { font-size: 3.8rem; font-weight: 700; margin: 0; text-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+        .title-lg span { color: var(--accent); }
+        
+        .btn-main {
+            background: linear-gradient(90deg, var(--accent), var(--primary)); border: none; padding: 18px 50px;
+            color: white; font-size: 1.2rem; font-weight: 700; border-radius: 50px; cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3); transition: 0.3s; margin-top: 40px; display: flex; align-items: center; gap: 10px;
+        }
+        .btn-main:hover { transform: scale(1.05); box-shadow: 0 15px 40px rgba(0,0,0,0.4); }
+
+        .footer-credits {
+            text-align: center; padding: 20px; font-size: 0.9rem; opacity: 0.8;
+            border-top: 1px solid rgba(255,255,255,0.1); width: 80%; margin: 0 auto;
+        }
+        .dev-name { font-weight: bold; color: var(--accent); letter-spacing: 1px; }
+
+        /* --- CLASS SELECTION --- */
+        .glass-card {
+            background: var(--card-bg); backdrop-filter: blur(15px); padding: 50px; border-radius: 25px;
+            border: 1px solid rgba(255,255,255,0.2); max-width: 650px; width: 90%; margin: auto; text-align: center; color: var(--text-main);
+        }
+        .form-select { width: 100%; padding: 15px; border-radius: 10px; border: none; margin: 25px 0; font-size: 1.1rem; background: rgba(255,255,255,0.9); }
+
+        /* --- MAIN APP INTERFACE --- */
+        header {
+            padding: 0 30px; height: 80px; display: flex; justify-content: space-between; align-items: center;
+            background: rgba(0,0,0,0.2); border-bottom: 1px solid rgba(255,255,255,0.1); flex-shrink: 0;
+        }
+        .app-container { display: grid; grid-template-columns: var(--sidebar-width) 1fr; height: calc(100vh - 80px); }
+        
+        .sidebar { background: rgba(0,0,0,0.15); padding: 25px 20px; border-right: 1px solid rgba(255,255,255,0.1); }
+        
+        .nav-btn {
+            display: flex; align-items: center; width: 100%; padding: 18px 20px; margin-bottom: 15px; border: none;
+            background: transparent; color: var(--text-main); text-align: left; cursor: pointer; border-radius: 12px; 
+            font-weight: 500; font-size: 1rem; transition: 0.3s;
+        }
+        .nav-btn.active { background: white; color: var(--primary); font-weight: 700; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        
+        .nav-btn.disabled { 
+            cursor: not-allowed; color: var(--disabled-text); opacity: 0.7; 
+            justify-content: space-between;
+        }
+        .nav-btn.disabled:hover { background: transparent; transform: none; }
+        .badge-soon { font-size: 0.7rem; background: rgba(255,255,255,0.1); padding: 2px 8px; border-radius: 10px; }
+
+        [data-theme="light"] .nav-btn { color: #555; }
+        [data-theme="light"] .nav-btn.active { background: var(--primary); color: white; }
+        [data-theme="light"] .nav-btn.disabled { color: #aaa; }
+        [data-theme="light"] .badge-soon { background: #eee; color: #888; }
+
+        /* --- CONTENT AREA --- */
+        .content { padding: 40px; overflow-y: auto; background: rgba(255,255,255,0.96); color: #333; border-top-left-radius: 25px; height: 100%; }
+        
+        .panel { display: none; animation: fadeIn 0.4s; }
+        .panel.active { display: block; }
+        @keyframes fadeIn { from{opacity:0; transform:translateY(10px)} to{opacity:1; transform:translateY(0)} }
+
+        /* Step Boxes */
+        .step-box {
+            border: 1px solid #e1e4e8; border-radius: 12px; padding: 25px; margin-bottom: 30px; background: white;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.03); position: relative;
+        }
+        .step-tag {
+            position: absolute; top: -12px; left: 20px; background: var(--primary); color: white;
+            padding: 4px 12px; border-radius: 12px; font-size: 0.8rem; font-weight: bold;
+        }
+        .step-title { font-size: 1.2rem; color: var(--primary); margin: 0 0 15px 0; font-weight: 700; }
+
+        /* Inputs */
+        .input-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .form-group label { display: block; font-size: 0.85rem; font-weight: 700; color: #555; margin-bottom: 8px; }
+        .form-group input, .form-group select { width: 100%; padding: 12px; border: 2px solid #eee; border-radius: 8px; transition: 0.3s; background: #f9fbfd; }
+        .form-group input:focus, .form-group select:focus { border-color: var(--accent); outline: none; background: white; }
+        
+        .calc-btn { width: 100%; padding: 16px; background: var(--primary); color: white; border: none; border-radius: 10px; font-weight: 700; font-size: 1.1rem; cursor: pointer; transition: 0.3s; box-shadow: 0 5px 15px rgba(0,78,146,0.3); }
+        .calc-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 25px rgba(0,78,146,0.4); }
+
+        /* Weight Estimator Specific */
+        .weight-result {
+            display: flex; align-items: center; gap: 15px; margin-top: 15px; padding-top: 15px; border-top: 1px solid #eee;
+        }
+        .weight-val { font-size: 1.8rem; font-weight: 800; color: var(--accent); }
+        .use-btn {
+            background: #28a745; color: white; border: none; padding: 8px 20px; border-radius: 20px;
+            cursor: pointer; font-size: 0.9rem; font-weight: bold; display: none; transition: 0.2s;
+        }
+        .use-btn:hover { transform: scale(1.05); }
+
+        /* Results & Charts */
+        .res-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px; margin-top: 30px; }
+        .res-box { background: #f8fbff; padding: 20px; border-radius: 12px; text-align: center; border-top: 5px solid var(--accent); box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .res-box span { display: block; font-size: 0.85rem; color: #666; margin-bottom: 5px; }
+        .res-box strong { font-size: 1.6rem; color: var(--primary); font-weight: 800; }
+
+        .chart-container { position: relative; height: 500px; background: white; border: 1px solid #e1e4e8; border-radius: 15px; padding: 20px; margin-top: 30px; box-shadow: 0 5px 20px rgba(0,0,0,0.05); }
+
+        /* UI Controls */
+        .back-btn { background: rgba(255,255,255,0.2); border: none; color: var(--text-main); width: 45px; height: 45px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.3s; }
+        .back-btn:hover { background: white; color: var(--primary); }
+        [data-theme="light"] .back-btn { background: rgba(0,0,0,0.1); color: #555; }
+        [data-theme="light"] .back-btn:hover { background: var(--primary); color: white; }
+
+        .icon-btn { background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.3); color: var(--text-main); width: 42px; height: 42px; border-radius: 50%; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.3s; }
+        .icon-btn:hover { background: var(--accent); border-color: transparent; color: white; transform: rotate(15deg); }
+        [data-theme="light"] .icon-btn { background: rgba(0,0,0,0.05); border-color: rgba(0,0,0,0.1); color: #555; }
+
+        .config-box { background: #eef2f7; padding: 15px; border-radius: 10px; border: 1px solid #dce1e8; display: flex; justify-content: space-between; align-items: center; margin-bottom: 25px; }
+
+    </style>
+</head>
+<body data-theme="dark">
+
+    <div style="position: fixed; top: 25px; right: 40px; z-index: 5000; display: flex; gap: 15px;">
+        <button class="icon-btn" onclick="toggleTheme()"><i class="fas fa-sun" id="theme-icon"></i></button>
+        <button class="icon-btn" onclick="openAbout()"><i class="fas fa-info"></i></button>
+    </div>
+
+    <div id="screen-welcome" class="screen">
+        <div class="welcome-content">
+            <img src="AeroCalc.png" class="logo-lg">
+            <h1 class="title-lg">Aero<span>Calc</span></h1>
+            <p style="font-size: 1.3rem; opacity: 0.9; margin-bottom: 10px; color: var(--text-main);">Your Gateway to Advanced <strong>UAV</strong> Analysis</p>
+            <button class="btn-main" onclick="navTo('screen-class')">Add Your UAV Details <i class="fas fa-arrow-right"></i></button>
+        </div>
+        <div class="footer-credits">
+            <div>Trial Version</div>
+            <div style="margin-top: 5px;">Developed by <span class="dev-name">Eng. Mohamed Metwaly</span></div>
+        </div>
+    </div>
+
+    <div id="screen-class" class="screen hidden-right">
+        <div class="welcome-content">
+            <div class="glass-card">
+                <h2 style="font-size: 2.5rem; margin-bottom: 15px;">UAV Classification</h2>
+                <p style="font-size: 1.1rem; opacity: 0.8;">Select the class to initialize design constants (Table 1.1).</p>
+                
+                <select id="uav-class" class="form-select">
+                    <option value="" disabled selected>-- Select Class --</option>
+                    <option value="micro">1. Micro (< 0.55 lb)</option>
+                    <option value="mini">2. Mini (0.55 - 2 lb)</option>
+                    <option value="very_small">3. Very Small (2 - 5 lb)</option>
+                    <option value="small">4. Small (5 - 55 lb)</option>
+                    <option value="medium">5. Medium (55 - 1000 lb)</option>
+                    <option value="large">6. Large (10,000 - 30,000 lb)</option>
+                    <option value="tactical">7. Tactical/Combat (1,000 - 20,000 lb)</option>
+                    <option value="male">8. MALE (1,000 - 10,000 lb)</option>
+                    <option value="hale">9. HALE (> 5,000 lb)</option>
+                </select>
+
+                <button class="btn-main" style="width: 100%; justify-content: center;" onclick="confirmClass()">Proceed to Design</button>
+                <button onclick="navTo('screen-welcome')" style="background: none; border: none; color: inherit; margin-top: 20px; cursor: pointer; text-decoration: underline; font-size: 1rem;">Go Back</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="screen-app" class="screen hidden-right">
+        <header>
+            <div style="display: flex; align-items: center; gap: 20px;">
+                <button class="back-btn" onclick="navTo('screen-class')"><i class="fas fa-arrow-left"></i></button>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <img src="AeroCalc.png" style="height: 35px; filter: var(--logo-filter);">
+                    <div style="font-weight: 700; font-size: 1.4rem; color: var(--text-main);">AeroCalc</div>
+                </div>
+            </div>
+            <div style="font-size: 1rem; color: var(--text-main); background: rgba(255,255,255,0.15); padding: 8px 20px; border-radius: 20px;">
+                Class: <span id="display-class" style="font-weight: 700;">--</span>
+            </div>
+        </header>
+
+        <div class="app-container">
+            <div class="sidebar">
+                <button class="nav-btn active">
+                    <div><i class="fas fa-pencil-ruler"></i> Conceptual Design</div>
+                </button>
+                <button class="nav-btn disabled">
+                    <div><i class="fas fa-plane"></i> Preliminary Design</div>
+                    <span class="badge-soon">Coming Soon</span>
+                </button>
+                <button class="nav-btn disabled">
+                    <div><i class="fas fa-microchip"></i> Detailed Design</div>
+                    <span class="badge-soon">Coming Soon</span>
+                </button>
+            </div>
+
+            <div class="content">
+                
+                <div id="tab-conceptual" class="panel active">
+                    
+                    <div class="step-box">
+                        <span class="step-tag">Step 1</span>
+                        <h3 class="step-title">Initial Weight Estimation ($W_{TO}$)</h3>
+                        <p style="color:#666; font-size:0.9rem;">Estimate Take-off Weight based on Payload (Verstraete et al.).</p>
+                        
+                        <div class="input-grid">
+                            <div class="form-group"><label>Payload Weight ($W_{PL}$) [kg]</label><input type="number" id="w-pay" placeholder="e.g. 0.5"></div>
+                            <div class="form-group">
+                                <label>Propulsion Type</label>
+                                <select id="w-type">
+                                    <option value="battery">Battery (Electric)</option>
+                                    <option value="piston">Piston Engine</option>
+                                    <option value="turbine">Turbine</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="calc-btn" style="width:auto; padding:10px 30px;" onclick="calcWeight()">Estimate Weight</button>
+                        
+                        <div class="weight-result" id="weight-res-box" style="display:none;">
+                            <div>
+                                <span style="display:block; font-size:0.8rem; color:#666;">Estimated MTOW:</span>
+                                <span class="weight-val" id="res-w0-disp">0.00</span> <small style="font-weight:bold; color:var(--accent)">kg</small>
+                                <span style="font-size:0.9rem; color:#888; margin-left:5px;">( <span id="res-w0-lb">0.00</span> lb )</span>
+                            </div>
+                            <button class="use-btn" id="btn-use-weight" onclick="applyWeight()">Use in Sizing <i class="fas fa-arrow-down"></i></button>
+                        </div>
+                    </div>
+
+                    <div class="step-box">
+                        <span class="step-tag">Step 2</span>
+                        <h3 class="step-title">Matching Plot Analysis</h3>
+                        
+                        <div class="config-box">
+                            <div>
+                                <div style="font-weight:bold; color:var(--primary);">Engine Scheme</div>
+                                <small style="color:#666;">Defines Physics Model (Power vs Thrust)</small>
+                            </div>
+                            <select id="i_engine_type" style="padding: 8px; border-radius: 6px; font-weight: bold;" onchange="updateEngineInputs()">
+                                <option value="prop">Propeller Driven ($W/P$)</option>
+                                <option value="jet">Jet Engine ($T/W$)</option>
+                            </select>
+                        </div>
+
+                        <div class="input-grid">
+                            <div class="form-group"><label>Take-off Weight ($W_{TO}$) [lb]</label><input type="number" id="i_W"></div>
+                            <div class="form-group">
+                                <label>Landing Gear</label>
+                                <select id="i_gear" onchange="updateGear()">
+                                    <option value="fixed">Fixed ($C_{D0} \approx 0.04$)</option>
+                                    <option value="retract">Retractable ($C_{D0} \approx 0.025$)</option>
+                                </select>
+                            </div>
+                            <div class="form-group"><label>Zero-Lift Drag ($C_{D0}$)</label><input type="number" id="i_CD0" value="0.04" step="0.001"></div>
+                            <div class="form-group"><label>Aspect Ratio ($AR$)</label><input type="number" id="i_AR" value="8"></div>
+                            <div class="form-group"><label>Oswald Factor ($e$)</label><input type="number" id="i_e" value="0.8"></div>
+                            <div class="form-group"><label>Max Lift Coeff ($C_{L_{max}}$)</label><input type="number" id="i_CLmax" value="1.4"></div>
+                            
+                            <div class="form-group"><label>Max Speed ($V_{max}$) [knots]</label><input type="number" id="i_Vmax" value="60"></div>
+                            <div class="form-group"><label>Stall Speed ($V_{s}$) [knots]</label><input type="number" id="i_Vstall" value="22"></div>
+                            <div class="form-group"><label>Rate of Climb ($ROC$) [fpm]</label><input type="number" id="i_ROC" value="500"></div>
+                            <div class="form-group"><label>Takeoff Run ($S_{TO}$) [ft]</label><input type="number" id="i_STO" value="150"></div>
+                            <div class="form-group"><label>Service Ceiling ($h$) [ft]</label><input type="number" id="i_hc" value="8000"></div>
+                            
+                            <div class="form-group" id="grp_etap"><label>Prop Efficiency ($\eta_p$)</label><input type="number" id="i_etap" value="0.75"></div>
+                        </div>
+
+                        <button class="calc-btn" onclick="calculateSizing()">Generate Matching Plot <i class="fas fa-chart-area"></i></button>
+
+                        <div class="res-grid" id="sizing-results" style="display: none;">
+                            <div class="res-box"><span>Design Wing Loading ($W/S$)</span><strong id="res-ws">0</strong> <small>lb/ft²</small></div>
+                            <div class="res-box"><span id="lbl-res-load">Design Loading</span><strong id="res-load">0</strong></div>
+                            <div class="res-box"><span id="lbl-res-req">Req. Power</span><strong id="res-req">0</strong></div>
+                            <div class="res-box"><span>Wing Area ($S$)</span><strong id="res-s">0</strong> <small>ft²</small></div>
+                        </div>
+
+                        <div class="chart-container">
+                            <canvas id="sizingChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="about-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:6000; justify-content:center; align-items:center;">
+        <div style="background:white; padding:40px; border-radius:20px; width:90%; max-width:600px; position:relative; color:#333;">
+            <span onclick="document.getElementById('about-modal').style.display='none'" style="position:absolute; top:20px; right:20px; cursor:pointer; font-size:1.5rem;">&times;</span>
+            <h2 style="color:var(--primary); text-align:center; margin-bottom: 5px;">About AeroCalc</h2>
+            <div style="text-align: center; color: #666; font-size: 0.9rem; margin-bottom: 20px;">Trial Version | Developed by <strong>Eng. Mohamed Metwaly</strong></div>
+            
+            <p style="line-height: 1.6;">Advanced engineering tool for UAV sizing based on verified statistical correlations and physics-based constraint analysis.</p>
+            
+            <h4 style="color:var(--primary); border-bottom: 1px solid #eee; padding-bottom: 10px;">Scientific References:</h4>
+            <ul style="line-height:1.6; font-size: 0.9rem; padding-left: 20px;">
+                <li><strong>Verstraete, D., et al. (2017).</strong> <em>Preliminary Sizing Correlations for Fixed-Wing Unmanned Aerial Vehicle Characteristics</em>.</li>
+                <li><strong>Alulema, V., et al. (2021).</strong> <em>Propulsion Sizing Correlations for Electrical and Fuel Powered UAVs</em>.</li>
+                <li><strong>Sadraey, M. H. (2012).</strong> <em>Aircraft Design: A Systems Engineering Approach</em>.</li>
+                <li><strong>Gundlach, J. (2012).</strong> <em>Designing Unmanned Aircraft Systems: A Comprehensive Approach</em>.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. CONFIGURATION (TABLE 1.1) ---
+        const uavDefaults = {
+            'micro':      { w: 0.5,   ar: 6,  e: 0.7,  vmax: 30,  vstall: 15 }, // < 0.55 lb
+            'mini':       { w: 1.5,   ar: 7,  e: 0.75, vmax: 40,  vstall: 18 }, // 0.55 - 2 lb
+            'very_small': { w: 3.5,   ar: 8,  e: 0.75, vmax: 50,  vstall: 20 }, // 2 - 5 lb
+            'small':      { w: 30,    ar: 10, e: 0.8,  vmax: 70,  vstall: 25 }, // 5 - 55 lb
+            'medium':     { w: 500,   ar: 12, e: 0.85, vmax: 100, vstall: 35 }, // 55 - 1000 lb
+            'large':      { w: 20000, ar: 14, e: 0.85, vmax: 180, vstall: 55 }, // 10000 - 30000 lb
+            'tactical':   { w: 10000, ar: 12, e: 0.8,  vmax: 150, vstall: 50 }, // 1000 - 20000 lb
+            'male':       { w: 5000,  ar: 20, e: 0.9,  vmax: 120, vstall: 45 }, // 1000 - 10000 lb
+            'hale':       { w: 15000, ar: 25, e: 0.95, vmax: 150, vstall: 50 }  // > 5000 lb
+        };
+
+        let chartInstance = null;
+        let calculatedWeightLb = 0;
+
+        // --- 2. NAVIGATION ---
+        function navTo(screenId) {
+            document.querySelectorAll('.screen').forEach(s => {
+                if(s.id === screenId) s.classList.remove('hidden-left', 'hidden-right');
+                else s.classList.add('hidden-right');
+            });
+        }
+
+        function confirmClass() {
+            const cls = document.getElementById('uav-class').value;
+            if(!cls) return alert("Please select a class first.");
+            
+            document.getElementById('display-class').innerText = cls.toUpperCase();
+            
+            // Apply Smart Defaults
+            const defs = uavDefaults[cls];
+            if(defs) {
+                document.getElementById('i_W').value = defs.w;
+                document.getElementById('i_AR').value = defs.ar;
+                document.getElementById('i_e').value = defs.e;
+                document.getElementById('i_Vmax').value = defs.vmax;
+                document.getElementById('i_Vstall').value = defs.vstall;
+            }
+            
+            navTo('screen-app');
+            setTimeout(calculateSizing, 300); // Auto-calc initial graph
+        }
+
+        // --- 3. DYNAMIC UI LOGIC ---
+        function updateGear() {
+            const g = document.getElementById('i_gear').value;
+            document.getElementById('i_CD0').value = (g === 'fixed') ? 0.04 : 0.025;
+        }
+
+        function updateEngineInputs() {
+            const type = document.getElementById('i_engine_type').value;
+            document.getElementById('grp_etap').style.display = (type === 'jet') ? 'none' : 'block';
+        }
+
+        function toggleTheme() {
+            const b = document.body;
+            const i = document.getElementById('theme-icon');
+            if(b.getAttribute('data-theme') === 'light') {
+                b.setAttribute('data-theme', 'dark');
+                i.className = 'fas fa-sun';
+            } else {
+                b.setAttribute('data-theme', 'light');
+                i.className = 'fas fa-moon';
+            }
+        }
+
+        function openAbout() { document.getElementById('about-modal').style.display = 'flex'; }
+
+        // --- 4. WEIGHT CALCULATOR ---
+        function calcWeight() {
+            const p = parseFloat(document.getElementById('w-pay').value);
+            if(!p) return alert("Enter Payload");
+            
+            // Verstraete Formula: W0 (kg) = 4.9 * Wpl (kg)
+            let w0_kg = p * 4.9; 
+            let w0_lb = w0_kg * 2.20462;
+            
+            document.getElementById('weight-res-box').style.display = 'flex';
+            document.getElementById('res-w0-disp').innerText = w0_kg.toFixed(2);
+            document.getElementById('res-w0-lb').innerText = w0_lb.toFixed(2);
+            document.getElementById('btn-use-weight').style.display = 'block';
+            
+            calculatedWeightLb = w0_lb;
+        }
+
+        function applyWeight() {
+            document.getElementById('i_W').value = calculatedWeightLb.toFixed(2);
+            // Optional: Scroll down to graph inputs
+            document.getElementById('i_W').scrollIntoView({behavior: 'smooth'});
+        }
+
+        // --- 5. SIZING CALCULATIONS (ENGINEERING FIX) ---
+        function calculateSizing() {
+            const type = document.getElementById('i_engine_type').value;
+            const W = parseFloat(document.getElementById('i_W').value);
+            const AR = parseFloat(document.getElementById('i_AR').value);
+            const e = parseFloat(document.getElementById('i_e').value);
+            const CD0 = parseFloat(document.getElementById('i_CD0').value);
+            const CLmax = parseFloat(document.getElementById('i_CLmax').value);
+            const eta_p = parseFloat(document.getElementById('i_etap').value);
+            
+            const Vmax_k = parseFloat(document.getElementById('i_Vmax').value);
+            const Vstall_k = parseFloat(document.getElementById('i_Vstall').value);
+            const ROC_fpm = parseFloat(document.getElementById('i_ROC').value);
+            const STO = parseFloat(document.getElementById('i_STO').value);
+            const hc = parseFloat(document.getElementById('i_hc').value);
+
+            // Unit Conversions
+            const Vmax = Vmax_k * 1.6878; // knots to ft/s
+            const Vstall = Vstall_k * 1.6878;
+            const ROC = ROC_fpm / 60; // ft/min to ft/s
+            
+            // Constants
+            const rho_sl = 0.002377; // slugs/ft3
+            const g = 32.17; 
+            const mu = 0.04;
+            
+            // Density at Ceiling
+            const rho_ceil = rho_sl * Math.pow(1 - 0.000006875 * hc, 4.2561);
+            const sigma_ceil = rho_ceil / rho_sl;
+            
+            const K = 1 / (Math.PI * e * AR);
+            const WS_stall = 0.5 * rho_sl * Math.pow(Vstall, 2) * CLmax; // Vertical Limit
+
+            let ws_data = [], d_speed = [], d_roc = [], d_to = [], d_ceil = [];
+            
+            for(let ws = 1; ws <= WS_stall + 10; ws += 1) {
+                ws_data.push(ws);
+                
+                if(type === 'prop') {
+                    // W/P Equations (Output: lb/hp)
+                    // Note: Power Eq gives ft-lb/s per lb. Divide by 550 to get hp/lb. Invert for lb/hp.
+                    
+                    // 1. Max Speed
+                    let term1 = 0.5 * rho_sl * Math.pow(Vmax, 3) * CD0 * (1/ws);
+                    let term2 = (2 * K * ws) / (rho_sl * Vmax);
+                    let pw_speed_ft = term1 + term2;
+                    d_speed.push( (550 * eta_p) / pw_speed_ft );
+
+                    // 2. Takeoff
+                    let Vto = 1.1 * Vstall;
+                    let CLr = CLmax; 
+                    let CDg = CD0 + K * Math.pow(0.1, 2) - mu * 0.1;
+                    let term_exp = Math.exp(0.6 * rho_sl * g * CDg * STO / ws);
+                    let num = 1 - term_exp;
+                    let den = mu - (mu + CDg/CLr)*term_exp;
+                    let wp_to_val = (num/den) * (eta_p / Vto) * 550;
+                    d_to.push( Math.abs(wp_to_val) ); 
+
+                    // 3. Rate of Climb
+                    let V_roc = Math.sqrt( (2*ws)/(rho_sl * Math.sqrt(3*CD0/K)) );
+                    let drag_part = (4 / Math.sqrt(3)) * Math.sqrt(K * CD0);
+                    let pw_climb_ft = ROC + V_roc * drag_part; 
+                    d_roc.push( (550 * eta_p) / pw_climb_ft );
+
+                    // 4. Ceiling
+                    let V_ceil = Math.sqrt( (2*ws)/(rho_ceil * Math.sqrt(3*CD0/K)) );
+                    let pw_ceil_ft = V_ceil * drag_part; 
+                    d_ceil.push( (550 * eta_p) / pw_ceil_ft );
+
+                } else {
+                    // T/W Equations (Output: Dimensionless)
+                    
+                    // 1. Max Speed
+                    let q = 0.5 * rho_sl * Math.pow(Vmax, 2);
+                    d_speed.push( (q * CD0 / ws) + (K * ws / q) );
+                    
+                    // 2. Takeoff
+                    let tw_to = (1.21 * ws) / (g * rho_sl * CLmax * STO);
+                    d_to.push( tw_to ); 
+                    
+                    // 3. ROC
+                    let ld_max = 1/(2*Math.sqrt(K*CD0));
+                    let den = Math.sqrt( (2/rho_sl)*Math.sqrt(CD0/K)*ws );
+                    d_roc.push( (ROC/den) + (1/ld_max) );
+                    
+                    // 4. Ceiling
+                    d_ceil.push( 1 / (sigma_ceil * ld_max) );
+                }
+            }
+
+            // Design Point
+            let dp_idx = ws_data.length - 2; 
+            let limit_val = 0;
+            let req_engine = 0;
+            let res_label = "", unit = "";
+
+            if(type === 'prop') {
+                limit_val = Math.min(d_speed[dp_idx], d_roc[dp_idx], d_ceil[dp_idx]);
+                req_engine = W / limit_val; // lb / (lb/hp) = hp
+                res_label = "Design W/P"; unit = "lb/hp";
+                document.getElementById('lbl-res-req').innerText = "Req. Power (hp)";
+            } else {
+                limit_val = Math.max(d_speed[dp_idx], d_roc[dp_idx], d_ceil[dp_idx]);
+                req_engine = W * limit_val;
+                res_label = "Design T/W"; unit = "lb/lb";
+                document.getElementById('lbl-res-req').innerText = "Req. Thrust (lb)";
+            }
+
+            document.getElementById('sizing-results').style.display = 'grid';
+            document.getElementById('lbl-res-load').innerText = res_label;
+            document.getElementById('res-ws').innerText = WS_stall.toFixed(1);
+            document.getElementById('res-load').innerText = limit_val.toFixed(2);
+            document.getElementById('res-req').innerText = req_engine.toFixed(1);
+            document.getElementById('res-s').innerText = (W / WS_stall).toFixed(1);
+
+            drawChart(ws_data, d_speed, d_to, d_roc, d_ceil, WS_stall, type);
+        }
+
+        function drawChart(labels, d2, d3, d4, d5, limit, type) {
+            const ctx = document.getElementById('sizingChart').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+
+            const yLabel = (type === 'prop') ? 'Power Loading W/P (lb/hp)' : 'Thrust-to-Weight T/W';
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels.map(x => x.toFixed(1)),
+                    datasets: [
+                        { label: 'Max Speed', data: d2, borderColor: '#ff6384', borderWidth:2, fill: false },
+                        { label: 'Takeoff', data: d3, borderColor: '#36a2eb', borderWidth:2, fill: false },
+                        { label: 'Ceiling', data: d5, borderColor: '#ffce56', borderWidth:2, fill: false },
+                        { label: 'Rate of Climb', data: d4, borderColor: '#4bc0c0', borderWidth:2, fill: false }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: { title: { display: true, text: 'Wing Loading W/S (lb/ft²)' } },
+                        y: { title: { display: true, text: yLabel }, min:0 }
+                    },
+                    plugins: {
+                        annotation: {
+                            annotations: {
+                                line1: {
+                                    type: 'line',
+                                    xMin: limit, xMax: limit,
+                                    borderColor: 'red', borderWidth: 2,
+                                    label: { content: 'Stall Limit', enabled: true, position: 'start' }
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+    </script>
+</body>
+</html>
